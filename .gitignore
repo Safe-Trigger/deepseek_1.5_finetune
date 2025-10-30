@@ -1,0 +1,10 @@
+.venv
+data/
+dataset/
+models/
+logs/
+testing/
+datasets/
+.env
+wandb/
+=0.9.0
