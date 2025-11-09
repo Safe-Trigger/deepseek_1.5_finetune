@@ -1,0 +1,18 @@
+[
+  {
+    "Model":"deepseek-r1-1p5b-model1",
+    "Type":"hf",
+    "Accuracy":0.5,
+    "Precision":0.0,
+    "Recall":0.0,
+    "F1":0.0,
+    "Support":3000,
+    "Latency Avg (ms)":52.5660619527,
+    "Latency P95 (ms)":55.266054899,
+    "Latency Std (ms)":5.1462052331,
+    "RSS Avg (MiB)":1920.1745768229,
+    "RSS Peak (MiB)":1921.29296875,
+    "GPU Avg (MiB)":3400.4018554688,
+    "GPU Peak (MiB)":3421.4252929688
+  }
+]
