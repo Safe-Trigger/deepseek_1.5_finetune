@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Full-parameter SFT for Method 2 Model 2 using strict anonymization template."""
+"""Full-parameter SFT for Method 2 Model 2 using single-output anonymization dataset."""
 from __future__ import annotations
 
 import argparse
@@ -96,13 +96,13 @@ def parse_args() -> argparse.Namespace:
         "--format-check-samples",
         type=int,
         default=64,
-        help="Number of validation prompts to sample for block-format compliance (set 0 to skip).",
+        help="Number of validation prompts to sample for clean-output compliance (set 0 to skip).",
     )
     parser.add_argument(
         "--format-check-max-new-tokens",
         type=int,
         default=512,
-        help="Maximum tokens to generate when checking block-format compliance.",
+        help="Maximum tokens to generate when checking clean-output compliance.",
     )
     return parser.parse_args()
 
@@ -167,11 +167,17 @@ def find_local_snapshot(model_name: str, cache_dir: Path) -> Optional[Path]:
     return None
 
 
-def evaluate_block_format(model, tokenizer, raw_dataset, sample_limit: int, max_new_tokens: int) -> Optional[float]:
-    """Generate completions and measure how often they follow the three-block template."""
+def evaluate_output_cleanliness(
+    model,
+    tokenizer,
+    raw_dataset,
+    sample_limit: int,
+    max_new_tokens: int,
+) -> Optional[float]:
+    """Generate completions and measure how often they avoid legacy template artifacts or disclaimers."""
 
     if raw_dataset is None or len(raw_dataset) == 0:
-        LOGGER.warning("Skipping block-format check because validation split is empty.")
+        LOGGER.warning("Skipping clean-output check because validation split is empty.")
         return None
 
     total = min(len(raw_dataset), sample_limit)
@@ -179,17 +185,13 @@ def evaluate_block_format(model, tokenizer, raw_dataset, sample_limit: int, max_
         return None
 
     eos_token = tokenizer.eos_token or ""
-    escaped_eos = re.escape(eos_token) if eos_token else ""
-    suffix_pattern = rf"(?:\s|{escaped_eos})*" if escaped_eos else r"\s*"
-    block_pattern = re.compile(
-        rf"^<\|need\|>.*?<\|endneed\|>\s*<\|anon\|>.*?<\|endanon\|>\s*<\|tech\|>.*?<\|endtech\|>{suffix_pattern}$",
-        re.DOTALL,
-    )
+    disallowed_tokens = ("<|need|>", "<|anon|>", "<|tech|>")
+    disallowed_patterns = [re.compile(r"(?i)\bAs an AI\b"), re.compile(r"(?i)\bI (?:am|cannot)\b")]  # catch common disclaimers
 
     device = model.device
     pad_token_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
 
-    matches = 0
+    compliant = 0
     model.eval()
     with torch.no_grad():
         for idx in range(total):
@@ -210,10 +212,16 @@ def evaluate_block_format(model, tokenizer, raw_dataset, sample_limit: int, max_
             completion_text = tokenizer.decode(completion_tokens, skip_special_tokens=False)
             if eos_token:
                 completion_text = completion_text.replace(eos_token, "")
-            if block_pattern.match(completion_text.strip()):
-                matches += 1
+            stripped = completion_text.strip()
+            if not stripped:
+                continue
+            if any(token in stripped for token in disallowed_tokens):
+                continue
+            if any(pattern.search(stripped) for pattern in disallowed_patterns):
+                continue
+            compliant += 1
 
-    return matches / total if total else None
+    return compliant / total if total else None
 
 
 def main() -> None:
@@ -373,7 +381,7 @@ def main() -> None:
 
     format_rate = None
     if args.format_check_samples > 0:
-        format_rate = evaluate_block_format(
+        format_rate = evaluate_output_cleanliness(
             model=model,
             tokenizer=tokenizer,
             raw_dataset=raw_validation,
@@ -381,13 +389,17 @@ def main() -> None:
             max_new_tokens=args.format_check_max_new_tokens,
         )
         if format_rate is not None:
-            trainer.log({"eval/block_format_match_rate": format_rate})
-            LOGGER.info("Block-format compliance on %s samples: %.2f%%", min(len(raw_validation), args.format_check_samples), format_rate * 100.0)
+            trainer.log({"eval/clean_output_rate": format_rate})
+            LOGGER.info(
+                "Clean-output compliance on %s samples: %.2f%%",
+                min(len(raw_validation), args.format_check_samples),
+                format_rate * 100.0,
+            )
             if "wandb" in args.report_to and not args.disable_wandb:
                 try:
                     import wandb
 
-                    wandb.log({"eval/block_format_match_rate": format_rate})
+                    wandb.log({"eval/clean_output_rate": format_rate})
                 except ImportError:
                     LOGGER.warning("wandb not available; skipping direct logging despite report_to configuration.")
 
