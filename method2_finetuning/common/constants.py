@@ -23,6 +23,13 @@ STRICT_SYSTEM_PROMPT = (
     "<|tech|>Techniques: ...<|endtech|>"
 )
 
+SINGLE_OUTPUT_SYSTEM_PROMPT = (
+    "You are an anonymization assistant. Do NOT produce chain-of-thought or internal reasoning. "
+    "If the text requires anonymization, output only the fully anonymized text. "
+    "If it does not require anonymization, repeat the original text exactly. "
+    "Do not add labels, commentary, or extra lines."
+)
+
 TEMPLATE_NEED_LABEL = "<|need|>{label}<|endneed|>"
 TEMPLATE_ANON_SECTION = "<|anon|>{text}<|endanon|>"
 TEMPLATE_TECH_SECTION = "<|tech|>{techniques}<|endtech|>"
@@ -33,6 +40,12 @@ STRICT_OUTPUT_TEMPLATE = (
 
 DEFAULT_USER_PROMPT = (
     "Anonymize the following text, decide if anonymization is required, and list the techniques used.\n\n"
+    "Text: {text}"
+)
+
+SINGLE_OUTPUT_USER_PROMPT = (
+    "Anonymize the following text. If anonymization is not needed, return the text exactly as given. "
+    "Provide only the final text and nothing else.\n\n"
     "Text: {text}"
 )
 

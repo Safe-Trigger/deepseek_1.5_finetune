@@ -32,6 +32,12 @@ from method2_finetuning.common.utils import (
 
 LOGGER = logging.getLogger("method2_eval_model2")
 
+SYSTEM_PROMPT = STRICT_SYSTEM_PROMPT
+
+
+def configure_logging(level: str) -> None:
+    logging.basicConfig(level=getattr(logging, level.upper(), logging.INFO), format="%(levelname)s: %(message)s")
+
 try:
     from llama_cpp import Llama  # type: ignore
 except ImportError:  # pragma: no cover
@@ -107,6 +113,7 @@ class HFRunner(BaseRunner):
         device: Optional[str],
         force_prefix_id: Optional[int],
         banned_token_ids: Optional[List[int]],
+        num_beams: int,
     ) -> None:
         self.tokenizer = tokenizer
         self.device = torch.device(device) if device else torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -121,6 +128,9 @@ class HFRunner(BaseRunner):
         self.model.eval()
         self.force_words_ids = [[force_prefix_id]] if force_prefix_id is not None else None
         self.banned_token_ids = banned_token_ids
+        if num_beams < 1:
+            raise ValueError("num_beams must be >= 1")
+        self.num_beams = num_beams
 
     def generate_batch(self, prompts: Sequence[str], max_new_tokens: int, temperature: float, top_p: float) -> List[str]:
         if not prompts:
@@ -130,16 +140,21 @@ class HFRunner(BaseRunner):
         processors = LogitsProcessorList()
         if self.banned_token_ids:
             processors.append(BanTokensProcessor(self.banned_token_ids))
+        generate_kwargs = dict(
+            max_new_tokens=max_new_tokens,
+            temperature=temperature,
+            top_p=top_p,
+            do_sample=temperature > 0.0,
+            pad_token_id=self.tokenizer.eos_token_id,
+            force_words_ids=self.force_words_ids,
+            logits_processor=processors if len(processors) > 0 else None,
+        )
+        if self.num_beams > 1:
+            generate_kwargs["num_beams"] = self.num_beams
         with torch.no_grad():
             output = self.model.generate(
                 **inputs,
-                max_new_tokens=max_new_tokens,
-                temperature=temperature,
-                top_p=top_p,
-                do_sample=temperature > 0.0,
-                pad_token_id=self.tokenizer.eos_token_id,
-                force_words_ids=self.force_words_ids,
-                logits_processor=processors if len(processors) > 0 else None,
+                **generate_kwargs,
             )
         generations: List[str] = []
         for idx in range(len(prompts)):
@@ -177,17 +192,6 @@ class GGUFRunner(BaseRunner):
             )
             outputs.append(response["choices"][0]["text"].strip())
         return outputs
-
-    def close(self) -> None:  # pragma: no cover
-        del self.llama
-
-
-SYSTEM_PROMPT = STRICT_SYSTEM_PROMPT
-
-
-def configure_logging(level: str) -> None:
-    logging.basicConfig(level=getattr(logging, level.upper(), logging.INFO), format="%(levelname)s: %(message)s")
-
 
 def load_samples(dataset_path: Path) -> List[Sample]:
     suffix = dataset_path.suffix.lower()
@@ -372,7 +376,7 @@ def evaluate_variant(
         banned_token_ids = resolved_ids or None
 
     if variant.kind == "hf":
-        runner: BaseRunner = HFRunner(variant.path, tokenizer, args.device, force_prefix_id, banned_token_ids)
+        runner: BaseRunner = HFRunner(variant.path, tokenizer, args.device, force_prefix_id, banned_token_ids, args.num_beams)
     else:
         runner = GGUFRunner(variant.path, args.n_ctx, args.n_threads, args.n_gpu_layers)
 
@@ -517,6 +521,7 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=8, help="Batch size for batched HF generation.")
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--top-p", type=float, default=0.95)
+    parser.add_argument("--num-beams", type=int, default=4, help="Beam size for constrained decoding (set 1 for greedy).")
     parser.add_argument("--n-ctx", type=int, default=4096)
     parser.add_argument("--n-threads", type=int, default=None)
     parser.add_argument("--n-gpu-layers", type=int, default=0)
