@@ -15,7 +15,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(
 LOGGER = logging.getLogger("download_gemma")
 
 def download_model():
-    """Download Gemma-2-4b-it model and tokenizer."""
+    """Download Gemma-3-4b-it model and tokenizer."""
     model_name = "google/gemma-3-4b-it"
     cache_dir = Path("models/base")
     cache_dir.mkdir(parents=True, exist_ok=True)
