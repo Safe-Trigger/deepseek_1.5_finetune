@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Evaluate Method 2 Model 2 checkpoints and GGUF variants on structured SFT data."""
+"""Evaluate Method 2 Model 2 checkpoints on single-output anonymization data."""
 from __future__ import annotations
 
 import argparse
@@ -15,6 +15,9 @@ from typing import Dict, List, Optional, Sequence
 
 import pandas as pd
 import torch
+from nltk.translate.bleu_score import SmoothingFunction, corpus_bleu
+from rouge_score import rouge_scorer
+from sklearn.metrics import accuracy_score, precision_recall_fscore_support
 from transformers import AutoModelForCausalLM, AutoTokenizer, LogitsProcessor, LogitsProcessorList
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -22,17 +25,18 @@ DEFAULT_DATASET_PATH = PROJECT_ROOT / "dataset" / "testing" / "testing_dataset.x
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.append(str(PROJECT_ROOT))
 
-from method2_finetuning.common.constants import DEFAULT_USER_PROMPT, STRICT_SYSTEM_PROMPT, TECHNIQUE_NONE
-from method2_finetuning.common.utils import (
-    ParsedOutput,
-    ensure_special_tokens,
-    parse_model_output,
-    parse_technique_block,
+from method2_finetuning.common.constants import (
+    SINGLE_OUTPUT_SYSTEM_PROMPT,
+    SINGLE_OUTPUT_USER_PROMPT,
 )
+from method2_finetuning.common.utils import ensure_special_tokens
 
 LOGGER = logging.getLogger("method2_eval_model2")
 
-SYSTEM_PROMPT = STRICT_SYSTEM_PROMPT
+try:
+    from bert_score import score as bert_score
+except ImportError:  # pragma: no cover - optional dependency
+    bert_score = None
 
 
 def configure_logging(level: str) -> None:
@@ -46,18 +50,12 @@ except ImportError:  # pragma: no cover
 
 @dataclass
 class Sample:
+    system_prompt: str
     user_prompt: str
+    target_text: str
     need_true: str
-    anonymized_true: str
-    techniques_true: List[str]
+    original_text: str
     metadata: Dict[str, object]
-
-
-@dataclass
-class Prediction:
-    raw_generation: str
-    parsed: Optional[ParsedOutput]
-    parse_error: Optional[str]
 
 
 @dataclass
@@ -66,11 +64,6 @@ class Variant:
     kind: str  # "hf" or "gguf"
     path: Path
 
-
-BLOCK_PATTERN = re.compile(
-    r"^<\|need\|>.*?<\|endneed\|>\s*<\|anon\|>.*?<\|endanon\|>\s*<\|tech\|>.*?<\|endtech\|>\s*$",
-    re.DOTALL,
-)
 
 SHEET_AREA_MAP = {
     "medical & demographic pii": "health",
@@ -84,6 +77,10 @@ SHEET_AREA_MAP = {
 def normalise_sheet_name(sheet_name: str) -> str:
     cleaned = sheet_name.strip()
     return " ".join(cleaned.split())
+
+
+def normalize_text(text: str) -> str:
+    return re.sub(r"\s+", " ", text.strip())
 
 
 class BaseRunner:
@@ -210,30 +207,41 @@ def load_samples_from_jsonl(dataset_path: Path) -> List[Sample]:
                 continue
             payload = json.loads(line)
             messages = payload.get("messages", [])
-            if len(messages) < 2:
-                raise ValueError(f"Row {line_no} missing assistant message")
+            if not messages:
+                raise ValueError(f"Row {line_no} has no messages")
+
             system_msg = next((msg for msg in messages if msg.get("role") == "system"), None)
             user_msg = next((msg for msg in messages if msg.get("role") == "user"), None)
             assistant_msg = next((msg for msg in messages if msg.get("role") == "assistant"), None)
+
             if assistant_msg is None:
                 raise ValueError(f"Row {line_no} missing assistant turn")
-            parsed = parse_model_output(assistant_msg["content"])
-            metadata = payload.get("metadata", {})
-            original_text = metadata.get("original") or payload.get("original") or ""
-            if user_msg is None:
-                prompt_text = DEFAULT_USER_PROMPT.format(text=original_text)
-            else:
-                prompt_text = user_msg["content"]
-            if system_msg is not None and system_msg.get("content") != STRICT_SYSTEM_PROMPT:
-                LOGGER.debug("Row %s system prompt differs from strict prompt; overriding for evaluation.", line_no)
-            sample = Sample(
-                user_prompt=prompt_text,
-                need_true=parsed.need,
-                anonymized_true=parsed.anonymized_text,
-                techniques_true=parsed.techniques,
-                metadata={**metadata, "source": payload.get("source", "jsonl")},
+
+            metadata = {**payload.get("metadata", {}), "source": payload.get("source", "jsonl")}
+            original_text = metadata.get("original", "")
+            if not original_text:
+                LOGGER.debug("Row %s missing metadata.original; using assistant text as fallback", line_no)
+                original_text = assistant_msg.get("content", "")
+
+            need_value = metadata.get("need")
+            if not need_value:
+                need_value = "Yes" if normalize_text(assistant_msg["content"]) != normalize_text(original_text) else "No"
+                metadata.setdefault("computed_need", need_value)
+
+            user_prompt = user_msg["content"] if user_msg else SINGLE_OUTPUT_USER_PROMPT.format(text=original_text)
+            system_prompt = system_msg["content"] if system_msg else SINGLE_OUTPUT_SYSTEM_PROMPT
+
+            samples.append(
+                Sample(
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt,
+                    target_text=assistant_msg["content"],
+                    need_true=need_value,
+                    original_text=original_text,
+                    metadata=metadata,
+                )
             )
-            samples.append(sample)
+
     LOGGER.info("Loaded %s samples from %s", len(samples), dataset_path)
     return samples
 
@@ -287,26 +295,25 @@ def load_samples_from_excel(dataset_path: Path) -> List[Sample]:
             if need_value == "No" or not anonymized_text:
                 anonymized_text = original
 
-            if need_value == "No":
-                techniques = [TECHNIQUE_NONE]
-            else:
-                raw_techniques = clean_text(row.get(techniques_col)) if techniques_col else ""
-                techniques = parse_technique_block(raw_techniques) if raw_techniques else [TECHNIQUE_NONE]
+            metadata = {
+                "area": area,
+                "sheet": raw_sheet,
+                "need": need_value,
+                "original": original,
+            }
+            raw_techniques = clean_text(row.get(techniques_col)) if techniques_col else ""
+            if raw_techniques:
+                metadata["techniques"] = raw_techniques
 
-            user_prompt = DEFAULT_USER_PROMPT.format(text=original)
+            user_prompt = SINGLE_OUTPUT_USER_PROMPT.format(text=original)
             samples.append(
                 Sample(
+                    system_prompt=SINGLE_OUTPUT_SYSTEM_PROMPT,
                     user_prompt=user_prompt,
+                    target_text=anonymized_text,
                     need_true=need_value,
-                    anonymized_true=anonymized_text,
-                    techniques_true=techniques,
-                    metadata={
-                        "area": area,
-                        "sheet": raw_sheet,
-                        "need": need_value,
-                        "techniques": techniques,
-                        "original": original,
-                    },
+                    original_text=original,
+                    metadata=metadata,
                 )
             )
 
@@ -318,10 +325,10 @@ def load_samples_from_excel(dataset_path: Path) -> List[Sample]:
     return samples
 
 
-def build_messages(user_prompt: str, system_prompt: str = SYSTEM_PROMPT) -> List[Dict[str, str]]:
+def build_messages(sample: Sample) -> List[Dict[str, str]]:
     return [
-        {"role": "system", "content": system_prompt},
-        {"role": "user", "content": user_prompt},
+        {"role": "system", "content": sample.system_prompt or SINGLE_OUTPUT_SYSTEM_PROMPT},
+        {"role": "user", "content": sample.user_prompt},
     ]
 
 
@@ -347,7 +354,6 @@ def evaluate_variant(
     samples: Sequence[Sample],
     tokenizer: AutoTokenizer,
     args: argparse.Namespace,
-    system_prompt: str,
 ) -> Dict[str, float]:
     LOGGER.info("Evaluating %s (%s)", variant.name, variant.kind.upper())
     force_prefix_id: Optional[int] = None
@@ -380,28 +386,25 @@ def evaluate_variant(
     else:
         runner = GGUFRunner(variant.path, args.n_ctx, args.n_threads, args.n_gpu_layers)
 
-    need_matches = 0
-    technique_matches = 0
-    identity_matches = 0
-    parse_success = 0
-    block_matches = 0
-    need_total = len(samples)
-    no_total = sum(1 for sample in samples if sample.need_true.strip().lower() == "no")
-
     output_dir = args.output_dir / variant.name
     output_dir.mkdir(parents=True, exist_ok=True)
     csv_path = output_dir / "predictions.csv"
     fieldnames = [
+        "system_prompt",
         "user_prompt",
         "need_true",
         "need_pred",
-        "anonymized_true",
-        "anonymized_pred",
-        "techniques_true",
-        "techniques_pred",
-        "raw_generation",
-        "parse_error",
+        "original_text",
+        "target_text",
+        "model_output",
+        "matches_original",
+        "metadata_json",
     ]
+
+    true_need_bools: List[bool] = []
+    pred_need_bools: List[bool] = []
+    target_texts: List[str] = []
+    predicted_texts: List[str] = []
 
     with csv_path.open("w", encoding="utf-8", newline="") as csv_file:
         writer = csv.DictWriter(csv_file, fieldnames=fieldnames)
@@ -414,45 +417,38 @@ def evaluate_variant(
                 batch_samples = samples[start : start + args.batch_size]
                 prompts = []
                 for sample in batch_samples:
-                    messages = build_messages(sample.user_prompt, system_prompt)
+                    messages = build_messages(sample)
                     prompts.append(render_prompt(tokenizer, messages))
 
                 generations = runner.generate_batch(prompts, args.max_new_tokens, args.temperature, args.top_p)
 
                 for sample, generation in zip(batch_samples, generations):
-                    parse_error = None
-                    parsed = None
                     normalized_generation = generation
                     eos_token = tokenizer.eos_token or ""
                     if eos_token:
                         normalized_generation = normalized_generation.replace(eos_token, "")
                     normalized_generation = normalized_generation.replace("<|im_end|>", "")
                     stripped_generation = normalized_generation.strip()
-                    if BLOCK_PATTERN.match(stripped_generation):
-                        block_matches += 1
-                    try:
-                        parsed = parse_model_output(stripped_generation)
-                        parse_success += 1
-                    except Exception as exc:  # pragma: no cover - diagnostics
-                        parse_error = str(exc)
-                    if parsed:
-                        if parsed.need.strip().lower() == sample.need_true.strip().lower():
-                            need_matches += 1
-                        if set(map(str.lower, parsed.techniques)) == set(map(str.lower, sample.techniques_true)):
-                            technique_matches += 1
-                        if sample.need_true.strip().lower() == "no" and parsed.anonymized_text.strip() == sample.anonymized_true.strip():
-                            identity_matches += 1
+                    normalized_prediction = normalize_text(stripped_generation)
+                    normalized_original = normalize_text(sample.original_text)
+                    need_pred_bool = normalized_prediction != normalized_original
+                    need_pred_label = "Yes" if need_pred_bool else "No"
+
+                    true_need_bools.append(sample.need_true.strip().lower() == "yes")
+                    pred_need_bools.append(need_pred_bool)
+                    target_texts.append(sample.target_text)
+                    predicted_texts.append(stripped_generation)
 
                     record = {
+                        "system_prompt": sample.system_prompt,
                         "user_prompt": sample.user_prompt,
                         "need_true": sample.need_true,
-                        "need_pred": parsed.need if parsed else "",
-                        "anonymized_true": sample.anonymized_true,
-                        "anonymized_pred": parsed.anonymized_text if parsed else "",
-                        "techniques_true": " | ".join(sample.techniques_true),
-                        "techniques_pred": " | ".join(parsed.techniques) if parsed else "",
-                        "raw_generation": stripped_generation,
-                        "parse_error": parse_error or "",
+                        "need_pred": need_pred_label,
+                        "original_text": sample.original_text,
+                        "target_text": sample.target_text,
+                        "model_output": stripped_generation,
+                        "matches_original": str(not need_pred_bool),
+                        "metadata_json": json.dumps(sample.metadata),
                     }
                     writer.writerow(record)
                     csv_file.flush()
@@ -466,21 +462,60 @@ def evaluate_variant(
             os.fsync(csv_file.fileno())
             runner.close()
 
-    df = pd.read_csv(csv_path)
-    if (df["need_pred"] == "").all():
-        LOGGER.warning("All need_pred values are empty; model outputs may be missing <|need|> block.")
-    if (df["parse_error"] != "").any():
-        top_errors = df[df["parse_error"] != ""]["parse_error"].value_counts().head(5)
-        LOGGER.warning("Top parse errors:\n%s", top_errors.to_string())
+    if not true_need_bools:
+        raise SystemExit("No samples processed; aborting metrics computation")
+
+    true_need_array = [bool(val) for val in true_need_bools]
+    pred_need_array = [bool(val) for val in pred_need_bools]
+
+    accuracy = accuracy_score(true_need_array, pred_need_array)
+    precision, recall, f1, _ = precision_recall_fscore_support(
+        true_need_array,
+        pred_need_array,
+        average="binary",
+        zero_division=0,
+    )
+
+    references = [[normalize_text(text).split()] for text in target_texts]
+    hypotheses = [normalize_text(text).split() for text in predicted_texts]
+    smoothing = SmoothingFunction().method1
+    bleu_score = corpus_bleu(references, hypotheses, smoothing_function=smoothing) if references else 0.0
+
+    rouge = rouge_scorer.RougeScorer(["rougeL"], use_stemmer=True)
+    rouge_l_scores = [rouge.score(normalize_text(ref), normalize_text(pred))["rougeL"].fmeasure for ref, pred in zip(target_texts, predicted_texts)]
+    rouge_l = sum(rouge_l_scores) / len(rouge_l_scores) if rouge_l_scores else 0.0
+
+    bert_metrics = {"precision": None, "recall": None, "f1": None}
+    if bert_score is not None:
+        bert_device = args.device if args.device else ("cuda" if torch.cuda.is_available() else "cpu")
+        try:
+            bert_precision, bert_recall, bert_f1 = bert_score(
+                predicted_texts,
+                target_texts,
+                lang="en",
+                device=bert_device,
+            )
+            bert_metrics = {
+                "precision": float(bert_precision.mean().item()),
+                "recall": float(bert_recall.mean().item()),
+                "f1": float(bert_f1.mean().item()),
+            }
+        except Exception as exc:  # pragma: no cover - diagnostics
+            LOGGER.warning("Failed to compute BERTScore: %s", exc)
+    else:
+        LOGGER.warning("bert-score not installed; skipping semantic similarity metric")
 
     metrics = {
-        "need_accuracy": need_matches / need_total if need_total else 0.0,
-        "techniques_exact_match": technique_matches / need_total if need_total else 0.0,
-        "parse_success_rate": parse_success / need_total if need_total else 0.0,
-        "identity_accuracy_no_subset": identity_matches / no_total if no_total else 0.0,
-        "block_format_rate": block_matches / need_total if need_total else 0.0,
-        "total_samples": float(need_total),
-        "no_samples": float(no_total),
+        "need_accuracy": float(accuracy),
+        "need_precision": float(precision),
+        "need_recall": float(recall),
+        "need_f1": float(f1),
+        "bleu": float(bleu_score),
+        "rougeL_f": float(rouge_l),
+        "bert_precision": bert_metrics["precision"],
+        "bert_recall": bert_metrics["recall"],
+        "bert_f1": bert_metrics["f1"],
+        "total_samples": float(len(true_need_array)),
     }
 
     with (output_dir / "metrics.json").open("w", encoding="utf-8") as handle:
@@ -521,23 +556,18 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=8, help="Batch size for batched HF generation.")
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--top-p", type=float, default=0.95)
-    parser.add_argument("--num-beams", type=int, default=4, help="Beam size for constrained decoding (set 1 for greedy).")
+    parser.add_argument("--num-beams", type=int, default=1, help="Beam size for decoding (set >1 to enable beam search).")
     parser.add_argument("--n-ctx", type=int, default=4096)
     parser.add_argument("--n-threads", type=int, default=None)
     parser.add_argument("--n-gpu-layers", type=int, default=0)
     parser.add_argument("--log-level", type=str, default="INFO")
     parser.add_argument("--log-every", type=int, default=20)
-    parser.add_argument("--system-prompt", type=str, default=SYSTEM_PROMPT, help="Override system prompt for evaluation.")
-    parser.add_argument(
-        "--strict-only",
-        action="store_true",
-        help="Replace the evaluation user prompt with only the normalized strict template instructions.",
-    )
+    parser.add_argument("--system-prompt", type=str, default=None, help="Override system prompt for evaluation.")
     parser.add_argument(
         "--force-prefix-token",
         type=str,
-        default="<|need|>",
-        help="Token (string or id) to force as the first generated symbol. Use --disable-force-prefix to skip.",
+    default=None,
+    help="Optional token (string or id) to force as the first generated symbol.",
     )
     parser.add_argument(
         "--disable-force-prefix",
@@ -566,6 +596,11 @@ def main() -> None:
     if not samples:
         raise SystemExit("No samples found in dataset")
 
+    if args.system_prompt:
+        LOGGER.info("Overriding system prompt for all samples")
+        for sample in samples:
+            sample.system_prompt = args.system_prompt
+
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
     tokenizer = prepare_tokenizer(args.hf_model if args.hf_model.exists() else args.hf_model.as_posix())
@@ -574,28 +609,9 @@ def main() -> None:
     if not variants:
         raise SystemExit("No variants configured for evaluation")
 
-    system_prompt = args.system_prompt
-    if args.strict_only:
-        LOGGER.info("STRICT ONLY mode enabled: using template instructions as user prompt without task text")
-
-        def strip_to_template(sample: Sample) -> Sample:
-            template_prompt = (
-                "Anonymize the following text, decide if anonymization is required, and list the techniques used."
-                "\n\nText:"
-            )
-            return Sample(
-                user_prompt=template_prompt,
-                need_true=sample.need_true,
-                anonymized_true=sample.anonymized_true,
-                techniques_true=sample.techniques_true,
-                metadata=sample.metadata,
-            )
-
-        samples = [strip_to_template(sample) for sample in samples]
-
     summary_records = []
     for variant in variants:
-        metrics = evaluate_variant(variant, samples, tokenizer, args, system_prompt)
+        metrics = evaluate_variant(variant, samples, tokenizer, args)
         summary = {"variant": variant.name}
         summary.update(metrics)
         summary_records.append(summary)

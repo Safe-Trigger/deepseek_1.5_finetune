@@ -1,0 +1,2 @@
+variant,need_accuracy,need_precision,need_recall,need_f1,bleu,rougeL_f,bert_precision,bert_recall,bert_f1,total_samples
+hf_method2_model2,0.5,0.5,1.0,0.6666666666666666,0.06338118144224703,0.1829137888923594,0.8263017535209656,0.8836849927902222,0.8537101149559021,3000.0

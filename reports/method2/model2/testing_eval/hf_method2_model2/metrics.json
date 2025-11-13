@@ -1,0 +1,12 @@
+{
+  "need_accuracy": 0.5,
+  "need_precision": 0.5,
+  "need_recall": 1.0,
+  "need_f1": 0.6666666666666666,
+  "bleu": 0.06338118144224703,
+  "rougeL_f": 0.1829137888923594,
+  "bert_precision": 0.8263017535209656,
+  "bert_recall": 0.8836849927902222,
+  "bert_f1": 0.8537101149559021,
+  "total_samples": 3000.0
+}
