@@ -1,2 +1,0 @@
-Model,Type,Accuracy,Precision,Recall,F1,Support,Latency Avg (ms),Latency P95 (ms),Latency Std (ms),RSS Avg (MiB),RSS Peak (MiB),GPU Avg (MiB),GPU Peak (MiB)
-deepseek-r1-1p5b-model1,hf,0.5,0.0,0.0,0.0,3000,52.56606195267159,55.266054899038856,5.1462052330710435,1920.1745768229166,1921.29296875,3400.40185546875,3421.42529296875

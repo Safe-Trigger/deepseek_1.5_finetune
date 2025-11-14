@@ -64,7 +64,7 @@ def parse_args():
     parser = argparse.ArgumentParser(description="Launch Gemma-3-1b-it training")
     
     # Quick presets
-    parser.add_argument("--preset", type=str, choices=["quick", "full", "debug", "aggressive"],
+    parser.add_argument("--preset", type=str, choices=["quick", "full", "debug", "aggressive", "minimal-disk"],
                        default="full", help="Training preset")
     
     # W&B settings
@@ -152,6 +152,23 @@ def get_preset_config(preset: str) -> dict:
             "warmup_ratio": 0.05,
             "label_smoothing": 0.1,
             "run_name": "gemma1b-aggressive-speed",
+        },
+        "minimal-disk": {
+            "num_train_epochs": 8.0,
+            "max_seq_length": 320,  # Optimal 95% coverage
+            "per_device_train_batch_size": 8,  # Large batch
+            "gradient_accumulation_steps": 2,   # Effective batch = 16
+            "learning_rate": 2e-5,
+            "weight_decay": 0.01,
+            "eval_steps": 1000,  # Very infrequent evaluation
+            "save_steps": 10000,  # Save only at end
+            "logging_steps": 200,
+            "early_stopping_patience": 5,
+            "warmup_ratio": 0.03,
+            "label_smoothing": 0.1,
+            "run_name": "gemma1b-minimal-disk",
+            "save_total_limit": 1,  # Keep only 1 checkpoint
+            "disable_wandb": True,  # Disable W&B to save disk space
         }
     }
     
@@ -172,7 +189,14 @@ def build_command(args) -> list:
     for key, value in config.items():
         if key == "run_name" and args.run_name:
             continue  # Will be overridden below
-        cmd.extend([f"--{key.replace('_', '-')}", str(value)])
+        if key == "disable_wandb":
+            if value:
+                args.disable_wandb = True
+            continue
+        if key == "save_total_limit":
+            cmd.extend(["--save-total-limit", str(value)])
+        else:
+            cmd.extend([f"--{key.replace('_', '-')}", str(value)])
     
     # Apply overrides
     if args.epochs is not None:
