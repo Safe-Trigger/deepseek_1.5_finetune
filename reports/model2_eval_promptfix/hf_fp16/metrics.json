@@ -1,0 +1,43 @@
+{
+  "need_anonymization": {
+    "accuracy": 0.5,
+    "precision": 1.0,
+    "recall": 0.5,
+    "f1": 0.6666666666666666
+  },
+  "anonymized_text": {
+    "sacrebleu": {
+      "score": 1.2191010985347155
+    },
+    "rouge_l": {
+      "precision": 0.1,
+      "recall": 0.11570247933884298,
+      "f1": 0.10727969348659004
+    },
+    "bertscore": {
+      "precision": -2.4314160346984863,
+      "recall": -2.4418344497680664,
+      "f1": -2.4310531616210938
+    }
+  },
+  "pii_sanitisation": {
+    "reference": {
+      "precision": 0.5,
+      "recall": 0.875
+    },
+    "prediction": {
+      "precision": 1.0,
+      "recall": 1.0
+    }
+  },
+  "anonymization_techniques": {
+    "exact_match_accuracy": 0.0,
+    "macro_f1": 0.0,
+    "labels": [
+      "Generalization + Pseudonymise",
+      "None",
+      "[List Of Techniques Or None]\""
+    ],
+    "confusion_matrix_path": "reports/model2_eval_promptfix/hf_fp16/technique_confusion_matrix.png"
+  }
+}
