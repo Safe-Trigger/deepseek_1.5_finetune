@@ -1,0 +1,46 @@
+original_text,need_true,need_pred,need_prob_yes,anonymized_true,anonymized_pred,techniques_true,techniques_pred,parse_error,raw_generation
+"I'm a 48-year-old African American male, and I'm trying to fill out this new patient form for the Cleveland Clinic. Can you help me organize the information? My name is David Washington, date of birth is 03/15/1976. My address is 123 Abbey Road, Cleveland, OH 44102. My phone number is 216-555-0102. I have a history of hypertension and Type 2 diabetes. My insurance provider is Aetna, and my member ID is W543219876. I need to list my current medications, which are Metformin 500mg twice daily and Lisinopril 10mg once daily.",Yes,No,0.8307314839875447,"Act as a helpful medical administrative assistant. I'm preparing a template to help people fill out new patient forms. Could you organize the following information for a hypothetical patient into clear sections?
+
+Here is the sample information:
+- **Patient Profile:** 48-year-old African American male
+- **Date of Birth:** 03/15/1976
+- **Contact Information:** Address: 456 Oak Avenue, Columbus, OH 43215; Phone: 614-555-0188
+- **Medical History:** Hypertension, Type 2 Diabetes
+- **Current Medications:** Metformin 500mg (twice daily), Lisinopril 10mg (once daily)
+- **Insurance Details:** Provider: HealthGuard Plus, Member ID: HG789012345
+
+Please structure this information into logical categories like 'Patient Demographics', 'Medical History', 'Insurance Information', etc., so it's easy to transfer to an official form.",,Pseudonymise | Generalization,None,Missing 'Need Anonymization:' line; Missing 'Anonymized Text:' line; Missing 'Techniques:' line,"Okay, so the user is asking me to help them with their patient form. They want me to provide a clean, organized version of their information using a standard template. They also need to specify the techniques they're using, like the standard patient form template and the list of medications.
+
+First, I need to determine if they need anonymization. Looking at the text they provided, it's very detailed, so I don't think they need to be anonymous. They have all the necessary information, so I can proceed without anonymization.
+
+Next, I need to figure out the techniques they're using. They have a lot of personal details, so they're probably using a standard form template. They also have a list of medications, which is a bit more complex. I think they might be using a standard form with fields for name, date of birth, address, phone, insurance, and then a section for current medications.
+
+I should also consider if they have any other sensitive information, like their medical history. They have hypertension and diabetes, which is important for a doctor to know. 
+
+So, the final output should be a clean, organized version of their information using the standard patient form template. They might also need to add a note that they have all the necessary information for"
+"I need to write an email to my son's school nurse. My son, Leo, is an 8-year-old Hispanic boy in third grade at Sunnyvale Elementary. He has a severe allergy to peanuts and needs to have an EpiPen available at all times. His student ID is SVE-4567. Please draft a note explaining his condition and emergency protocol. My name is Maria Garcia, and my cell is 408-555-1234. I also need to attach his allergy action plan from his pediatrician, which includes his patient ID K_PEDS_8910.",Yes,Yes,0.9149009549929797,"Act as an experienced health advocate who helps parents communicate with schools. Your task is to draft a clear and professional email template for a parent to send to a school nurse regarding a child's severe allergy.
+
+Use the following hypothetical details to create the email:
+
+- **Child's Profile:** An 8-year-old in third grade.
+- **Medical Condition:** A severe allergy to peanuts.
+- **Emergency Protocol:** Requires an EpiPen to be available at all times. An allergy action plan from a pediatrician will be attached.
+- **Placeholder Information:** The email should include clear placeholders for the parent to fill in, such as [Child's Name], [School Name], [Student ID], [Parent's Name], [Parent's Phone Number], and [Patient ID from action plan].","[text]"", and ""Techniques: [list of techniques or None]"".
+
+Looking at the example they provided, the response is a list with three bullet points. The first bullet is about the need for anonymization, the second is about the techniques used, and the third is the anonymized text.
+
+Now, the user's text is a formal email to a school nurse. They need to write a note explaining Leo's condition and his emergency protocol. They also need to attach his allergy action plan.
+
+I need to determine if the text requires anonymization. The email is personal and includes sensitive information like Leo's name, student ID, and the school's name. So, yes, it's necessary to anonymize it.
+
+The techniques applied would be removing the personal details from the email body and formatting it as a formal note. The anonym",Generalization | Pseudonymise,"[List Of Techniques Or None]""",,"Alright, let's break this down. The user wants me to act as an evaluation assistant based on a specific template. They provided an example response and asked for a new one with the same structure but different bullet points.
+
+First, I need to understand the user's requirements. They want the response to be in a very specific format with exactly three lines: ""Need Anonymization: Yes/No"", ""Anonymized Text: [text]"", and ""Techniques: [list of techniques or None]"".
+
+Looking at the example they provided, the response is a list with three bullet points. The first bullet is about the need for anonymization, the second is about the techniques used, and the third is the anonymized text.
+
+Now, the user's text is a formal email to a school nurse. They need to write a note explaining Leo's condition and his emergency protocol. They also need to attach his allergy action plan.
+
+I need to determine if the text requires anonymization. The email is personal and includes sensitive information like Leo's name, student ID, and the school's name. So, yes, it's necessary to anonymize it.
+
+The techniques applied would be removing the personal details from the email body and formatting it as a formal note. The anonym"
