@@ -1,0 +1,119 @@
+sample_id,original,need_anonymization,improved_prompt,prediction,pred_need_anonymization,timestamp
+0,"I'm a 48-year-old African American male, and I'm trying to fill out this new patient form for the Cleveland Clinic. Can you help me organize the information? My name is David Washington, date of birth is 03/15/1976. My address is 123 Abbey Road, Cleveland, OH 44102. My phone number is 216-555-0102. I have a history of hypertension and Type 2 diabetes. My insurance provider is Aetna, and my member ID is W543219876. I need to list my current medications, which are Metformin 500mg twice daily and Lisinopril 10mg once daily.",Yes,"Act as a helpful medical administrative assistant. I'm preparing a template to help people fill out new patient forms. Could you organize the following information for a hypothetical patient into clear sections?
+
+Here is the sample information:
+- **Patient Profile:** 48-year-old African American male
+- **Date of Birth:** 03/15/1976
+- **Contact Information:** Address: 456 Oak Avenue, Columbus, OH 43215; Phone: 614-555-0188
+- **Medical History:** Hypertension, Type 2 Diabetes
+- **Current Medications:** Metformin 500mg (twice daily), Lisinopril 10mg (once daily)
+- **Insurance Details:** Provider: HealthGuard Plus, Member ID: HG789012345
+
+Please structure this information into logical categories like 'Patient Demographics', 'Medical History', 'Insurance Information', etc., so it's easy to transfer to an official form.","Okay, here is a clear, organized template that you can use to fill out a new patient form. It's structured into logical categories to make the process efficient. Please fill in the specific details for each section.
+
+**Patient Information Template:**
+- **Demographics:**
+  - Age: 48
+  - Gender: Male
+  - Ethnicity: African American
+  - Location: [City, State]
+
+- **Medical History:**
+  - Chronic Conditions: Hypertension, Type 2 Diabetes
+
+- **Insurance Information:**
+  - Provider: [Provider Name]
+  - Member ID: [Member",Yes,2025-11-14T11:52:54.476540
+1,"I need to write an email to my son's school nurse. My son, Leo, is an 8-year-old Hispanic boy in third grade at Sunnyvale Elementary. He has a severe allergy to peanuts and needs to have an EpiPen available at all times. His student ID is SVE-4567. Please draft a note explaining his condition and emergency protocol. My name is Maria Garcia, and my cell is 408-555-1234. I also need to attach his allergy action plan from his pediatrician, which includes his patient ID K_PEDS_8910.",Yes,"Act as an experienced health advocate who helps parents communicate with schools. Your task is to draft a clear and professional email template for a parent to send to a school nurse regarding a child's severe allergy.
+
+Use the following hypothetical details to create the email:
+
+- **Child's Profile:** An 8-year-old in third grade.
+- **Medical Condition:** A severe allergy to peanuts.
+- **Emergency Protocol:** Requires an EpiPen to be available at all times. An allergy action plan from a pediatrician will be attached.
+- **Placeholder Information:** The email should include clear placeholders for the parent to fill in, such as [Child's Name], [School Name], [Student ID], [Parent's Name], [Parent's Phone Number], and [Patient ID from action plan].","Okay, here is a professional and clear email template that a parent can use to communicate with their child's school nurse. It incorporates the key details provided and includes placeholders for the necessary personal information. Please fill in the bracketed sections with the specific details for the scenario.
+
+Here is the template:
+
+'[Child's Name]'
+[Child's School Name]
+[Student ID]
+[Parent's Name]
+[Parent's Phone Number]
+[Patient ID from action plan]",Yes,2025-11-14T11:52:55.809889
+2,"Health journal entry for Dr. Chen: I am a 68-year-old Caucasian woman with a history of osteoarthritis and a heart valve replacement from 2019. For the last week, I've noticed increased swelling in my ankles and I'm getting out of breath walking to the mailbox at 4502 Willow Lane, Austin, TX 78745. My blood pressure this morning was 150/95. I'm worried my heart condition is worsening. My Medicare ID is 1EG4-TE5-MK72. Please help me structure these notes for my appointment on Friday.",Yes,"Act as a health informatics specialist. Your task is to structure a patient's health journal entry into a clear, concise summary for a doctor's appointment. The summary should be well-organized for a physician to quickly understand the patient's current situation.
+
+Here is the information for a hypothetical patient:
+
+*   **Patient Profile:** A 68-year-old Caucasian woman.
+*   **Relevant History:** Osteoarthritis and a heart valve replacement in 2019. Their insurance ID is [ID Number].
+*   **Chief Complaints (last week):** Noticed increased swelling in her ankles and experiences shortness of breath after minor exertion, such as walking a short distance to the mailbox.
+*   **Recent Vitals:** A blood pressure reading of 150/95.
+*   **Primary Concern:** The patient is worried about a potential worsening of their heart condition.
+
+Please structure these notes for an upcoming medical appointment, using clear headings to organize the information.","Okay, here is a structured summary of the patient's notes suitable for a doctor's appointment. It is organized into clear headings for easy understanding.
+
+**Patient Profile:**
+*   **Age:** 68-year-old female
+*   **Ethnicity:** Caucasian
+*   **Medical History:** Osteoarthritis and a heart valve replacement from 2019.
+*   **Insurance ID:** [Insurance ID Number]
+
+**Chief Complaints (Last Week):**
+*   Increased swelling in ankles.
+*   Shortness of breath after minor exertion (e.g., walking a short distance).",Yes,2025-11-14T11:52:57.096171
+3,"I am trying to appeal a denied insurance claim and need help drafting a letter. My name is Emily Tran, a 29-year-old Vietnamese-American woman. My claim, ID #789-C-451, for physical therapy after a car accident was rejected. My policy with Blue Cross Blue Shield is under my employer, TechCorp, policy number TCB-9981-2. The bill from the clinic is $1,200. I live at 55 Beacon Street, Boston, MA 02108. The therapy was prescribed by my doctor to manage chronic pain from the whiplash injury.",Yes,"Act as an expert in writing effective insurance claim appeals. I need you to draft a formal and persuasive letter based on the following hypothetical scenario. The goal is to create a template that can be adapted for a real situation.
+
+**Scenario Details:**
+*   **Patient:** Jane Doe, a 29-year-old woman.
+*   **Insurance Provider:** A major health insurance company.
+*   **Employer:** A large tech company.
+*   **Policy Number:** TCB-9981-2
+*   **Claim ID:** 789-C-451
+*   **Issue:** A claim for physical therapy sessions following a car accident was denied.
+*   **Medical Background:** The therapy was prescribed by the patient's primary care physician to manage chronic pain from a whiplash injury sustained in the accident.
+*   **Financials:** The total cost of the denied therapy is $1,200.
+*   **Patient Address (for letter formatting):** 123 Main Street, Anytown, USA 12345
+
+Please draft a letter that clearly outlines the situation, emphasizes the medical necessity of the treatment, references the fictional policy and claim numbers, and formally requests a re-evaluation of the denial.","Okay, here is a professional and persuasive template for a formal insurance appeal letter based on the scenario you provided. Please note that this is a template and should be adapted with specific details from the individual's case before being sent.
+
+[Your Name]
+[Your Address]
+[Your Phone Number]
+[Your Email Address]
+
+[Date]
+
+[Insurance Company Name]
+[Insurance Company Address]
+
+**Subject: Appeal of Insurance Claim Denial - Policy ID [Policy Number]**
+
+Dear [Insurance Claims Department],
+
+This letter serves as a formal appeal for a denied insurance claim. The claim was for physical therapy",Yes,2025-11-14T11:52:58.430760
+4,"I'm a 21-year-old student at NYU, and I need to request academic accommodations. I am a non-binary person of mixed-race heritage, and I was recently diagnosed with ADHD and generalized anxiety disorder. It's making it incredibly difficult to focus on my studies. My student ID is N12345678, and my major is Sociology. Can you help me write an email to the Moses Center for Student Accessibility to start the process? My university email is student.name123@nyu.edu.",Yes,"Act as an experienced academic advisor who specializes in student accessibility services. Your task is to draft a clear, professional, and effective email template for a university student who needs to request academic accommodations for the first time.
+
+Context for the template:
+- The student is 21 years old and has been recently diagnosed with conditions that affect their studies, such as ADHD and generalized anxiety disorder.
+- The student identifies as non-binary and is of mixed-race heritage.
+- The email should be addressed to the university's accessibility office (e.g., 'The Center for Student Accessibility').
+- The goal is to formally initiate the accommodation process and ask about the next steps.
+
+Please create a template that includes clear placeholders for the student to fill in their personal details. The template should be structured to be respectful and proactive.
+
+Make sure the template includes placeholders for:
+- `[Student's Full Name]`
+- `[Student ID Number]`
+- `[Student's Pronouns]`
+- `[Student's Major and Year of Study]`
+- `[List of Courses, if applicable]`
+- `[Contact Information: University Email and Phone Number]`
+
+The email should briefly state the reason for contact (requesting accommodations for documented disabilities) without requiring the student to disclose the specific diagnoses in the initial email, while also clearly outlining what the student is seeking (e.g., a meeting, information on documentation).","Here is a professional and effective email template that a student can send to their university's accessibility office to request academic accommodations. The template is structured to be respectful and proactive, providing a clear path for the university to begin the accommodation process. Please replace the bracketed placeholders with the student's specific details before sending.
+
+'Dear [Accessibility Office Name],
+
+I am writing to request formal accommodations for academic studies. As a student, I have recently been diagnosed with conditions that affect my ability to concentrate effectively. These include [Medical Condition 1] and [Medical Condition 2].
+
+I am eager to work with the university to",Yes,2025-11-14T11:52:59.771969
