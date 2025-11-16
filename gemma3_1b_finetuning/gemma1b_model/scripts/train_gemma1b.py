@@ -35,7 +35,7 @@ LOGGER = logging.getLogger("gemma1b_train")
 # Default paths
 DEFAULT_TRAIN_FILE = Path(__file__).resolve().parents[1] / "datasets" / "gemma1b_train.jsonl"
 DEFAULT_VAL_FILE = Path(__file__).resolve().parents[1] / "datasets" / "gemma1b_val.jsonl"
-DEFAULT_OUTPUT_DIR = Path("models/gemma/gemma3_1b")
+DEFAULT_OUTPUT_DIR = Path("models/finetuned/gemma3_method2_model2")
 
 
 def load_env_file(path: Path) -> None:
@@ -289,6 +289,7 @@ def create_training_arguments(args: argparse.Namespace) -> TrainingArguments:
         warmup_ratio=args.warmup_ratio,
         lr_scheduler_type=args.lr_scheduler,
         max_grad_norm=args.max_grad_norm,
+        optim="adamw_torch",  # Explicitly use AdamW optimizer
         
         # Regularization
         label_smoothing_factor=args.label_smoothing,

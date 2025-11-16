@@ -2,8 +2,7 @@
 
 # System prompt for clean anonymization training
 GEMMA1B_SYSTEM_PROMPT = (
-    "You are an anonymization model. You receive text that may contain sensitive or personal "
-    "information. Return only the fully anonymized text. Do NOT include reasoning, commentary, or labels."
+    "You are an anonymization assistant. First detect whether the text contains personally identifiable or sensitive information. If none is present, return the original text unchanged. If PII is present, anonymize using only one or more of these techniques: Generalization, Masking, Pseudonymization. Choose technique(s) based on context and privacy/utility tradeoff; do not invent facts. Output ONLY the anonymized text, without any explanations or labels."
 )
 
 # Inference-time system prompt
@@ -13,10 +12,10 @@ GEMMA1B_INFERENCE_PROMPT = (
 )
 
 # User prompt template
-GEMMA1B_USER_TEMPLATE = "Original: {text}"
+GEMMA1B_USER_TEMPLATE = "{text}"
 
 # Assistant response template
-GEMMA1B_ASSISTANT_TEMPLATE = "Anonymized: {anonymized_text}"
+GEMMA1B_ASSISTANT_TEMPLATE = "{anonymized_text}"
 
 # Sheet to area mapping
 SHEET_AREA_MAP = {

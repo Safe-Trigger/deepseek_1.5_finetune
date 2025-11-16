@@ -1,0 +1,37 @@
+{
+  "Q3_K_L": {
+    "avg_inference_time_ms": 3543.6175533333335,
+    "min_inference_time_ms": 1103.07,
+    "max_inference_time_ms": 6600.15,
+    "median_inference_time_ms": 3470.16,
+    "total_samples": 1500
+  },
+  "Q4_K_M": {
+    "avg_inference_time_ms": 4001.6791866666667,
+    "min_inference_time_ms": 1336.48,
+    "max_inference_time_ms": 23428.9,
+    "median_inference_time_ms": 3948.025,
+    "total_samples": 1500
+  },
+  "Q4_K_S": {
+    "avg_inference_time_ms": 3710.8991066666667,
+    "min_inference_time_ms": 1194.16,
+    "max_inference_time_ms": 18284.29,
+    "median_inference_time_ms": 3687.61,
+    "total_samples": 1500
+  },
+  "Q5_K_M": {
+    "avg_inference_time_ms": 3907.878486666667,
+    "min_inference_time_ms": 1317.04,
+    "max_inference_time_ms": 6635.55,
+    "median_inference_time_ms": 3875.67,
+    "total_samples": 1500
+  },
+  "base": {
+    "avg_inference_time_ms": 6152.510153333334,
+    "min_inference_time_ms": 1776.41,
+    "max_inference_time_ms": 10601.06,
+    "median_inference_time_ms": 6076.445,
+    "total_samples": 1500
+  }
+}

@@ -7,4 +7,5 @@ testing/
 datasets/
 .env
 wandb/
+unsloth_compiled_cache
 =0.9.0

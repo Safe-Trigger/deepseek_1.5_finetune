@@ -1,0 +1,121 @@
+{
+  "precision": 0.35200754708254706,
+  "recall": 0.3534685217832277,
+  "f1": 0.35117507205921,
+  "precision_micro": 0.845853823978294,
+  "recall_micro": 0.3875981039707825,
+  "f1_micro": 0.5315997015879782,
+  "exact_match": 0.06266666666666666,
+  "pii_jaccard": 0.3155359516001863,
+  "pii_hit_rate": 0.4126666666666667,
+  "pii_empty_accuracy": 0.0,
+  "type_accuracy": 0.8092250296761065,
+  "technique_accuracy": 0.23066666666666666,
+  "technique_macro_f1": 0.09210906871344739,
+  "technique_confusion": {
+    "pseudonymise, generalization": {
+      "pseudonymise": 78,
+      "pseudonymise, generalization": 65,
+      "<none>": 203,
+      "pseudonymise, masking": 1,
+      "generalization, pseudonymise": 2
+    },
+    "generalization, pseudonymise": {
+      "generalization, pseudonymise": 11,
+      "<none>": 97,
+      "pseudonymise": 27,
+      "pseudonymise, generalization": 29,
+      "generalization": 3,
+      "generalization, masking": 1
+    },
+    "pseudonymise, generalization, masking": {
+      "pseudonymise, masking": 1,
+      "<none>": 4,
+      "pseudonymise, generalization": 1
+    },
+    "pseudonymise": {
+      "pseudonymise": 113,
+      "<none>": 151,
+      "pseudonymise, generalization": 13
+    },
+    "generalization, masking": {
+      "<none>": 159,
+      "generalization, masking": 92,
+      "generalization, pseudonymise": 3,
+      "pseudonymise, generalization": 1,
+      "generalization": 11,
+      "pseudonymise, masking": 1,
+      "masking, generalization": 2
+    },
+    "pseudonymise and generalization": {
+      "<none>": 38,
+      "pseudonymise, generalization": 12,
+      "pseudonymise": 12,
+      "generalization, pseudonymise": 2
+    },
+    "generalization": {
+      "<none>": 131,
+      "generalization": 58,
+      "pseudonymise, generalization": 6,
+      "pseudonymise": 5,
+      "generalization, masking": 19,
+      "generalization, pseudonymise": 4
+    },
+    "generalization and pseudonymise": {
+      "generalization, pseudonymise": 1,
+      "pseudonymise, generalization": 5,
+      "generalization, masking": 1,
+      "<none>": 13,
+      "pseudonymise": 4
+    },
+    "masking, generalization": {
+      "generalization, masking": 14,
+      "<none>": 35,
+      "masking, generalization": 6
+    },
+    "generalization and masking": {
+      "generalization, masking": 3,
+      "<none>": 4,
+      "generalization": 1
+    },
+    "pseudonymise, masking": {
+      "<none>": 13,
+      "pseudonymise, generalization": 2,
+      "pseudonymise": 1
+    },
+    "generalization, masking, pseudonymise": {
+      "<none>": 5
+    },
+    "pseudonymisation, generalization": {
+      "pseudonymise, generalization": 1
+    },
+    "masking, pseudonymise": {
+      "<none>": 3
+    },
+    "masking": {
+      "<none>": 19,
+      "generalization, masking": 2,
+      "masking, generalization": 2,
+      "masking": 1
+    },
+    "combination (pseudonymise, generalization, masking)": {
+      "<none>": 1
+    },
+    "masking and generalization": {
+      "generalization, masking": 1,
+      "<none>": 2
+    },
+    "combination": {
+      "<none>": 1
+    },
+    "combination of techniques: masking, generalization": {
+      "<none>": 1
+    },
+    "combination of pseudonymise and generalization": {
+      "pseudonymise": 1
+    },
+    "pseudonymise, masking, generalization": {
+      "<none>": 1
+    }
+  }
+}
