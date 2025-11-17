@@ -13,6 +13,7 @@ import json
 import logging
 import re
 import time
+import zipfile
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
@@ -20,6 +21,7 @@ import numpy as np
 import pandas as pd
 from llama_cpp import Llama
 from openpyxl import Workbook, load_workbook
+from openpyxl.utils.exceptions import InvalidFileException
 from rouge_score import rouge_scorer
 from sklearn.metrics import accuracy_score, confusion_matrix, precision_recall_fscore_support
 from tqdm import tqdm
@@ -54,13 +56,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--gguf-dir",
         type=Path,
-        default=Path("models/inference/gemma3_method2_model3/gguf"),
+        default=Path("models/inference/gemma3_method2_model2_lora/gguf"),
         help="Directory containing GGUF variants of the LoRA model",
     )
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path("reports/lora_model2_gguf_evaluation"),
+        default=Path("reports/model2_lora_gguf_evaluation"),
         help="Directory where reports/results will be stored",
     )
     parser.add_argument(
@@ -169,14 +171,29 @@ def initialize_variant_workbook(path: Path, variant_name: str) -> None:
         "timestamp",
         "inference_time_ms",
     ]
+
+    def _initialize_new_workbook() -> None:
+        wb_new = Workbook()
+        ws_new = wb_new.active
+        ws_new.title = variant_name[:31]
+        ws_new.append(columns)
+        wb_new.save(path)
+
     if not path.exists():
-        wb = Workbook()
-        ws = wb.active
-        ws.title = variant_name[:31]
-        ws.append(columns)
-        wb.save(path)
+        _initialize_new_workbook()
         return
-    wb = load_workbook(path)
+
+    try:
+        wb = load_workbook(path)
+    except (InvalidFileException, zipfile.BadZipFile, OSError) as exc:
+        LOGGER.warning("Prediction workbook %s is invalid (%s); recreating.", path, exc)
+        try:
+            path.unlink(missing_ok=True)
+        except OSError as unlink_err:
+            LOGGER.warning("Failed to remove corrupted workbook %s: %s", path, unlink_err)
+        _initialize_new_workbook()
+        return
+
     if variant_name[:31] not in wb.sheetnames:
         ws = wb.create_sheet(variant_name[:31])
         ws.append(columns)
@@ -346,6 +363,55 @@ def prepare_variant_output_dirs(base_dir: Path, variant_name: str) -> Dict[str, 
     }
 
 
+def _load_existing_records(progress_path: Path) -> List[Dict[str, Any]]:
+    if not progress_path.exists():
+        return []
+    try:
+        df = pd.read_excel(progress_path)
+    except Exception as exc:  # pragma: no cover - corrupted workbook
+        LOGGER.warning("Failed to read progress workbook %s: %s", progress_path, exc)
+        return []
+    records = df.to_dict("records")
+    for rec in records:
+        sample_id = rec.get("sample_id")
+        if sample_id is not None:
+            try:
+                rec["sample_id"] = int(sample_id)
+            except (TypeError, ValueError):  # pragma: no cover - malformed values
+                rec["sample_id"] = sample_id
+    return records
+
+
+def _load_final_results(final_path: Path) -> Optional[pd.DataFrame]:
+    if not final_path.exists():
+        return None
+    try:
+        df = pd.read_excel(final_path)
+    except Exception as exc:  # pragma: no cover - corrupted workbook
+        LOGGER.warning("Failed to read final results workbook %s: %s", final_path, exc)
+        return None
+    if "sample_id" in df.columns:
+        df["sample_id"] = df["sample_id"].apply(lambda x: int(x) if pd.notna(x) else x)
+    return df
+
+
+def _build_variant_metrics(results_df: pd.DataFrame, variant_name: str, model_path: Path) -> Dict[str, Any]:
+    timing = {
+        "avg_inference_time_ms": float(results_df["inference_time_ms"].mean()) if not results_df.empty else 0.0,
+        "min_inference_time_ms": float(results_df["inference_time_ms"].min()) if not results_df.empty else 0.0,
+        "max_inference_time_ms": float(results_df["inference_time_ms"].max()) if not results_df.empty else 0.0,
+        "median_inference_time_ms": float(results_df["inference_time_ms"].median()) if not results_df.empty else 0.0,
+        "total_samples": int(len(results_df)),
+    }
+    return {
+        "classification": compute_classification_metrics(results_df),
+        "text_quality": compute_text_quality_metrics(results_df),
+        "timing": timing,
+        "variant": variant_name,
+        "model_path": str(model_path),
+    }
+
+
 def evaluate_variant(
     variant_name: str,
     model_path: Path,
@@ -364,9 +430,46 @@ def evaluate_variant(
         verbose=False,
     )
     eval_df = test_df
-    results: List[Dict[str, Any]] = []
     outputs = prepare_variant_output_dirs(args.output_dir, variant_name)
+    expected_samples = len(eval_df)
+
+    final_df = _load_final_results(outputs["final_xlsx"])
+    if final_df is not None and len(final_df) >= expected_samples:
+        LOGGER.info(
+            "Variant %s already completed (%d/%d samples); reusing cached results",
+            variant_name,
+            len(final_df),
+            expected_samples,
+        )
+        return final_df, _build_variant_metrics(final_df, variant_name, model_path)
+
+    existing_records: List[Dict[str, Any]] = []
+    if final_df is not None and len(final_df) < expected_samples:
+        LOGGER.info(
+            "Variant %s final workbook has %d/%d samples; resuming to finish",
+            variant_name,
+            len(final_df),
+            expected_samples,
+        )
+        existing_records = final_df.to_dict("records")
+    else:
+        existing_records = _load_existing_records(outputs["progress_xlsx"])
+        if existing_records:
+            LOGGER.info(
+                "Variant %s progress workbook has %d/%d samples; resuming",
+                variant_name,
+                len(existing_records),
+                expected_samples,
+            )
+
+    results: List[Dict[str, Any]] = list(existing_records)
+    processed_ids = {rec.get("sample_id") for rec in existing_records if rec.get("sample_id") is not None}
+    processed_count = len(processed_ids)
+
     for idx, row in tqdm(eval_df.iterrows(), total=len(eval_df), desc=f"{variant_name} samples"):
+        sample_id = int(idx)
+        if sample_id in processed_ids:
+            continue
         original_text = row.get("Original", row.get("original", ""))
         improved_prompt = row.get("Improved Prompt", row.get("improved_prompt", ""))
         need_gt = row.get("Need Anonymization", row.get("need_anonymization", ""))
@@ -385,7 +488,7 @@ def evaluate_variant(
         )
         pred_need = extract_need_prediction(original_text, response)
         record = {
-            "sample_id": int(idx),
+            "sample_id": sample_id,
             "original_text": original_text,
             "improved_prompt": improved_prompt,
             "need_anonymization_ground_truth": need_gt,
@@ -396,30 +499,18 @@ def evaluate_variant(
             "inference_time_ms": float(inf_time_ms),
         }
         results.append(record)
+        processed_ids.add(sample_id)
+        processed_count += 1
         save_progress_excel(pd.DataFrame(results), outputs["progress_xlsx"])
         append_record_to_workbook(record, workbook_path, variant_name)
-        if (idx + 1) % args.save_frequency == 0:
-            LOGGER.info("%s: processed %d/%d samples", variant_name, idx + 1, len(eval_df))
+        if processed_count % max(1, args.save_frequency) == 0 or processed_count == expected_samples:
+            LOGGER.info("%s: processed %d/%d samples", variant_name, processed_count, expected_samples)
     results_df = pd.DataFrame(results)
     results_df.to_excel(outputs["final_xlsx"], index=False, engine="openpyxl")
     with outputs["responses_jsonl"].open("w", encoding="utf-8") as handle:
         for row in results:
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
-    timing = {
-        "avg_inference_time_ms": float(results_df["inference_time_ms"].mean()) if not results_df.empty else 0.0,
-        "min_inference_time_ms": float(results_df["inference_time_ms"].min()) if not results_df.empty else 0.0,
-        "max_inference_time_ms": float(results_df["inference_time_ms"].max()) if not results_df.empty else 0.0,
-        "median_inference_time_ms": float(results_df["inference_time_ms"].median()) if not results_df.empty else 0.0,
-        "total_samples": int(len(results_df)),
-    }
-    metrics = {
-        "classification": compute_classification_metrics(results_df),
-        "text_quality": compute_text_quality_metrics(results_df),
-        "timing": timing,
-        "variant": variant_name,
-        "model_path": str(model_path),
-    }
-    return results_df, metrics
+    return results_df, _build_variant_metrics(results_df, variant_name, model_path)
 
 
 def main() -> None:
@@ -443,8 +534,6 @@ def main() -> None:
     if not variants:
         raise SystemExit("No GGUF variants found after applying include/skip filters")
     workbook_path = args.output_dir / "predictions_by_variant.xlsx"
-    if workbook_path.exists():
-        workbook_path.unlink()
     for variant in variants:
         initialize_variant_workbook(workbook_path, variant)
     all_metrics: Dict[str, Dict[str, Any]] = {}
