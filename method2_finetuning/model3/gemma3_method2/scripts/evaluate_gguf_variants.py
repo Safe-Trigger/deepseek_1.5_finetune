@@ -85,7 +85,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path("reports/method3_gguf_evaluation"),
+        default=Path("reports/model3_full_gguf_evaluation"),
         help="Directory where evaluation results will be stored.",
     )
     parser.add_argument(
@@ -101,8 +101,8 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--sheet", type=str, default="Sheet1", help="Worksheet name to evaluate.")
     parser.add_argument("--max-samples", type=int, default=0, help="Process only the first N Need=Yes rows (0 = all).")
-    parser.add_argument("--max-new-tokens", type=int, default=512)
-    parser.add_argument("--temperature", type=float, default=0.2)
+    parser.add_argument("--max-new-tokens", type=int, default=1024)
+    parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--top-p", type=float, default=0.95)
     parser.add_argument("--n-threads", type=int, default=4, help="Number of parallel inference threads.")
     parser.add_argument(
@@ -114,12 +114,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--n-gpu-layers", type=int, default=-1, help="Number of GPU layers to use (-1 = all/auto).")
     parser.add_argument("--n-ctx", type=int, default=2048, help="Context window size.")
     parser.add_argument("--log-level", type=str, default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR"])
-    parser.add_argument(
-        "--skip-variants",
-        type=str,
-        default="Q2_K,Q3_K_M,Q3_K_S",
-        help="Comma-separated variant names to exclude from evaluation (default skips known problematic quantizations).",
-    )
     parser.add_argument(
         "--default-gpu-device",
         type=int,
@@ -348,7 +342,7 @@ def generate_prediction_gguf(
     # Quantized variants often need a small amount of sampling noise to avoid
     # returning empty strings. Enforce a minimal temperature budget even when
     # the caller passes temperature=0.0 so we still get usable text.
-    base_temp = max(temperature, 0.2)
+    base_temp = max(temperature, 0.0)
     current_temp = base_temp
     base_top_p = max(min(top_p, 0.98), 0.8)
     current_top_p = base_top_p
@@ -866,19 +860,6 @@ def main() -> None:
         if not variants:
             raise SystemExit(f"No GGUF variants found in {gguf_dir}")
         LOGGER.info("Found %d GGUF variants: %s", len(variants), ", ".join(variants.keys()))
-
-        skip_variants = {
-            name.strip()
-            for name in (args.skip_variants or "").split(",")
-            if name.strip()
-        }
-        if skip_variants:
-            matched = sorted(name for name in variants if name in skip_variants)
-            if matched:
-                variants = {name: path for name, path in variants.items() if name not in matched}
-                LOGGER.info("Excluding variants from evaluation: %s", ", ".join(matched))
-            else:
-                LOGGER.info("No matching variants found for skip list: %s", ", ".join(sorted(skip_variants)))
 
         if not variants:
             raise SystemExit("No GGUF variants remain after applying skip filters")
