@@ -90,7 +90,7 @@ def parse_args() -> argparse.Namespace:
                        help="Batch size for inference")
     parser.add_argument("--max-new-tokens", type=int, default=256,
                        help="Maximum new tokens to generate")
-    parser.add_argument("--temperature", type=float, default=0.1,
+    parser.add_argument("--temperature", type=float, default=0.0,
                        help="Sampling temperature (0.0 for greedy, 0.1 for low randomness)")
     parser.add_argument("--device", type=str, default="cuda",
                        help="Device to use (cuda or cpu)")
