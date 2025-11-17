@@ -43,7 +43,7 @@ except ImportError as exc:
 
 WORKSPACE_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_BASE_MODEL_DIR = (
-    WORKSPACE_ROOT / "models" / "finetuned" / "gemma3_method2_model2" / "checkpoint-1400"
+    WORKSPACE_ROOT / "models" / "finetuned" / "gemma3_method2_model2_lora" / "checkpoint-1400"
 )
 DEFAULT_LORA_MODEL_DIR = (
     WORKSPACE_ROOT / "models" / "finetuned" / "gemma3_method2_model2_lora" / "checkpoint-1400"
@@ -52,7 +52,7 @@ DEFAULT_MERGED_MODEL_DIR = (
     WORKSPACE_ROOT / "models" / "merged" / "gemma3_method2_model2_lora"
 )
 DEFAULT_OUTPUT_DIR = (
-    WORKSPACE_ROOT / "models" / "inference" / "gemma3_method2_model2" / "gguf"
+    WORKSPACE_ROOT / "models" / "inference" / "gemma3_method2_model2_lora" / "gguf"
 )
 DEFAULT_MODEL_NAME = "gemma3_method2_model2.LORA"
 DEFAULT_CALIBRATION_PATH = WORKSPACE_ROOT / "data" / "gemma3_train.jsonl"
