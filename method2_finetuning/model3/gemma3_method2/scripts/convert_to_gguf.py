@@ -66,15 +66,15 @@ DEFAULT_MODEL_NAME = "gemma3_method2_model3"
 # Note: Supported types depend on your llama.cpp build
 DEFAULT_K_QUANTS = (
     "Q2_K",      # Smallest, lowest quality (3-bit equivalent)
-    "Q3_K_S",    # Small, low quality
+    #"Q3_K_S",    # Small, low quality
     "Q3_K_M",    # Small, medium quality
     "Q3_K_L",    # Small, high quality
     "Q4_K_S",    # Medium-small, good quality
     "Q4_K_M",    # Medium, good quality (popular)
-    "Q5_K_S",    # Medium-large, high quality
+    #"Q5_K_S",    # Medium-large, high quality
     "Q5_K_M",    # Medium-large, high quality (popular)
-    "Q6_K",      # Large, very high quality
-    "Q8_0",      # 8-bit, highest quality
+    #"Q6_K",      # Large, very high quality
+    #"Q8_0",      # 8-bit, highest quality
 )
 
 DEFAULT_LLAMA_CPP_DIR = (
