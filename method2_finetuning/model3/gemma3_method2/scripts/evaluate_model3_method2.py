@@ -7,8 +7,9 @@ import json
 import logging
 import math
 from collections import Counter, defaultdict
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Tuple
+from typing import Any, Dict, List, Tuple
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -75,6 +76,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-new-tokens", type=int, default=512)
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--top-p", type=float, default=0.9)
+    parser.add_argument(
+        "--log-interval",
+        type=int,
+        default=50,
+        help="How often (in rows) to emit an INFO log about inference progress.",
+    )
     parser.add_argument("--log-level", type=str, default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR"])
     return parser.parse_args()
 
@@ -82,6 +89,8 @@ def parse_args() -> argparse.Namespace:
 def normalize_text(value: str) -> str:
     if value is None:
         return ""
+    if not isinstance(value, str):
+        value = str(value)
     return " ".join(value.strip().lower().split())
 
 
@@ -101,6 +110,19 @@ def parse_json_field(value: Any) -> Dict[str, List[str]]:
             return json.loads(text)
         except json.JSONDecodeError:
             return {}
+
+
+def _ensure_iterable_values(values: Any) -> List[Any]:
+    """Return a list of values regardless of the container type."""
+    if values is None:
+        return []
+    if isinstance(values, dict):
+        values = list(values.values())
+    if isinstance(values, str):
+        return [values]
+    if isinstance(values, Iterable):
+        return [item for item in values if item is not None]
+    return [values]
 
 
 def load_testing_rows(path: Path, sheet: str, max_samples: int) -> pd.DataFrame:
@@ -149,9 +171,7 @@ def generate_prediction(
 def extract_values(pii_dict: Dict[str, Any]) -> List[Tuple[str, str]]:
     pairs: List[Tuple[str, str]] = []
     for pii_type, values in (pii_dict or {}).items():
-        if not isinstance(values, Iterable):
-            continue
-        for value in values:
+        for value in _ensure_iterable_values(values):
             if value is None:
                 continue
             pairs.append((pii_type, value))
@@ -187,13 +207,13 @@ def score_detection(predicted: Dict[str, Any], ground_truth: Dict[str, Any]) -> 
 def score_type_accuracy(predicted: Dict[str, Any], ground_truth: Dict[str, Any]) -> Tuple[int, int]:
     gt_map = defaultdict(set)
     for pii_type, values in (ground_truth or {}).items():
-        for value in values or []:
+        for value in _ensure_iterable_values(values):
             gt_map[pii_type].add(normalize_text(value))
 
     correct = 0
     total = 0
     for pii_type, values in (predicted or {}).items():
-        for value in values or []:
+        for value in _ensure_iterable_values(values):
             total += 1
             if normalize_text(value) in gt_map.get(pii_type, set()):
                 correct += 1
@@ -467,8 +487,16 @@ def main() -> None:
     if not torch.cuda.is_available():
         model.to(device)
 
+    total_rows = len(df)
+    LOGGER.info(
+        "Beginning inference with model %s over %d rows (log interval=%d)",
+        args.model_path,
+        total_rows,
+        max(1, args.log_interval),
+    )
+
     results: List[Dict[str, Any]] = []
-    for _, row in tqdm(df.iterrows(), total=len(df), desc="Evaluating"):
+    for idx, (_, row) in enumerate(tqdm(df.iterrows(), total=total_rows, desc="Evaluating"), start=1):
         original = str(row.get("Original", "") or "").strip()
         anonymized = str(row.get("Improved Prompt", "") or "").strip()
         ground_truth = parse_json_field(row.get("Output", ""))
@@ -501,6 +529,10 @@ def main() -> None:
         }
         results.append(record)
         append_record_to_workbook(record, excel_path)
+
+        log_interval = max(1, args.log_interval)
+        if idx % log_interval == 0 or idx == total_rows:
+            LOGGER.info("Model %s processed %d/%d rows", args.model_path, idx, total_rows)
 
     metrics, technique_confusion = evaluate(results)
     LOGGER.info("Evaluation metrics: %s", json.dumps(metrics, indent=2))
