@@ -4,6 +4,8 @@ Dataset Analysis Script for Gemma-3-1b
 Analyze text lengths and optimize sequence length settings.
 """
 
+import utils.transport
+import utils.session
 import json
 import statistics
 from pathlib import Path
